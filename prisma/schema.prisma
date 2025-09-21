@@ -1,0 +1,314 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  username  String   @unique
+  slug      String   @unique
+  name      String?
+  bio       String?
+  location  String?
+  birthday  DateTime?
+  
+  // Profile images
+  avatar    String?
+  banner    String?
+  
+  // Social links
+  twitterHandle String?
+  twitchHandle  String?
+  discordTag    String?
+  
+  // Authentication
+  password  String?
+  emailVerified DateTime?
+  
+  // Timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // Relations
+  accounts         Account[]
+  sessions         Session[]
+  tournaments      Tournament[]
+  participations   Participant[]
+  setsWon          Set[] @relation("SetWinner")
+  rankings         Ranking[]
+  
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+model Tournament {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  shortSlug   String?
+  
+  // Timing
+  startAt     DateTime?
+  endAt       DateTime?
+  timezone    String?
+  registrationClosesAt DateTime?
+  
+  // Location
+  venueAddress String?
+  city         String?
+  countryCode  String?
+  lat          Float?
+  lng          Float?
+  isOnline     Boolean  @default(false)
+  
+  // Details
+  description  String?
+  rules        String?
+  hashtag      String?
+  website      String?
+  primaryContact String?
+  primaryContactType String?
+  
+  // Registration
+  isRegistrationOpen Boolean @default(true)
+  entrantSizeMin     Int?
+  entrantSizeMax     Int?
+  numAttendees       Int     @default(0)
+  
+  // Images
+  images      String?
+  
+  // Status
+  isPublished Boolean @default(false)
+  
+  // Timestamps
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  organizerId String
+  organizer   User   @relation(fields: [organizerId], references: [id])
+  events      Event[]
+  participants Participant[]
+  
+  @@map("tournaments")
+}
+
+model Event {
+  id           String   @id @default(cuid())
+  name         String
+  slug         String
+  
+  // Timing
+  startAt      DateTime?
+  checkInBuffer Int?
+  checkInDuration Int?
+  
+  // Entry details
+  numEntrants  Int      @default(0)
+  entrantSizeMin Int?
+  entrantSizeMax Int?
+  
+  // Game settings
+  hasDecks     Boolean  @default(false)
+  isOnline     Boolean  @default(false)
+  teamNameAllowed Boolean @default(false)
+  teamRosterSize  Int?
+  
+  // Timestamps
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  // Relations
+  tournamentId String
+  tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  videogameId  String
+  videogame    Videogame  @relation(fields: [videogameId], references: [id])
+  phases       Phase[]
+  participants Participant[]
+  
+  @@unique([tournamentId, slug])
+  @@map("events")
+}
+
+model Videogame {
+  id          String @id @default(cuid())
+  name        String
+  slug        String @unique
+  displayName String?
+  
+  // Images
+  images      String?
+  
+  // Timestamps
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  events      Event[]
+  
+  @@map("videogames")
+}
+
+model Phase {
+  id          String @id @default(cuid())
+  name        String
+  bracketType String // "SINGLE_ELIMINATION", "DOUBLE_ELIMINATION", "ROUND_ROBIN", etc.
+  numSeeds    Int?
+  
+  // Timestamps
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  eventId     String
+  event       Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  phaseGroups PhaseGroup[]
+  
+  @@map("phases")
+}
+
+model PhaseGroup {
+  id          String @id @default(cuid())
+  displayIdentifier String?
+  numRounds   Int?
+  numSeeds    Int?
+  
+  // Timestamps
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  phaseId     String
+  phase       Phase @relation(fields: [phaseId], references: [id], onDelete: Cascade)
+  sets        Set[]
+  
+  @@map("phase_groups")
+}
+
+model Participant {
+  id          String @id @default(cuid())
+  gamerTag    String
+  prefix      String?
+  
+  // Contact
+  contactInfo String?
+  
+  // Status
+  isDisqualified Boolean @default(false)
+  
+  // Timestamps
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  userId      String?
+  user        User?   @relation(fields: [userId], references: [id])
+  tournamentId String
+  tournament  Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  eventId     String?
+  event       Event?  @relation(fields: [eventId], references: [id])
+  setsAsParticipant1 Set[] @relation("SetParticipant1")
+  setsAsParticipant2 Set[] @relation("SetParticipant2")
+  rankings    Ranking[]
+  
+  @@unique([tournamentId, gamerTag])
+  @@map("participants")
+}
+
+model Set {
+  id          String @id @default(cuid())
+  identifier  String?
+  round       Int?
+  
+  // Match details
+  winnerId    String?
+  isDQ        Boolean @default(false)
+  
+  // Scores
+  score1      Int?
+  score2      Int?
+  
+  // Timing
+  startedAt   DateTime?
+  completedAt DateTime?
+  
+  // Timestamps
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  phaseGroupId String
+  phaseGroup   PhaseGroup @relation(fields: [phaseGroupId], references: [id], onDelete: Cascade)
+  participant1Id String?
+  participant1   Participant? @relation("SetParticipant1", fields: [participant1Id], references: [id])
+  participant2Id String?
+  participant2   Participant? @relation("SetParticipant2", fields: [participant2Id], references: [id])
+  winnerId_rel   User?        @relation("SetWinner", fields: [winnerId], references: [id])
+  
+  @@map("sets")
+}
+
+model Ranking {
+  id          String @id @default(cuid())
+  placement   Int
+  
+  // Timestamps
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  participantId String
+  participant   Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User        @relation(fields: [userId], references: [id])
+  
+  @@unique([participantId])
+  @@map("rankings")
+}
